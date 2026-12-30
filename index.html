@@ -1005,9 +1005,12 @@
         </div>`;
     }
 
-    function renderButirView() {
+function renderButirView() {
       const komponenList = Array.from(new Set(state.pkkm_butir.map(b => b.kodeKomponen))).filter(Boolean).sort((a, b) => String(a).localeCompare(String(b), undefined, { numeric: true }));
       const q = state.searchQuery.toLowerCase().trim();
+      const canEvaluate = state.currentUser.role === 'pengawas' || state.currentUser.role === 'admin';
+      const canUpload = state.currentUser.role === 'koordinator' || state.currentUser.role === 'admin';
+
       const filteredButir = state.pkkm_butir.filter(b => {
         if (state.filterKomponen !== 'ALL' && b.kodeKomponen !== state.filterKomponen) return false;
         if (q && !`${b.kodeButir} ${b.namaKomponen} ${b.unsurTugas||''} ${b.indikator} ${b.dataKinerja||''} ${b.deskripsi||''}`.toLowerCase().includes(q)) return false;
@@ -1017,7 +1020,10 @@
       return `
         <div class="space-y-5 animate-enter">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div><h2 class="text-xl font-extrabold text-gray-800">Komponen & Butir PKKM 2026</h2><p class="text-xs text-gray-500">Pilih butir untuk melihat bukti kinerja Google Drive & catatan pengawas.</p></div>
+            <div>
+              <h2 class="text-xl font-extrabold text-gray-800">Komponen & Butir PKKM 2026</h2>
+              <p class="text-xs text-gray-500">${canEvaluate ? 'Anda dapat menilai skor, status, dan catatan langsung pada setiap butir di bawah.' : 'Pilih butir untuk melihat bukti kinerja Google Drive & catatan pengawas.'}</p>
+            </div>
             <div class="flex flex-wrap items-center gap-2">
               <select onchange="window.__pkkm.setFilterKomponen(this.value)" class="px-4 py-2 rounded-full bg-brand-light text-xs font-bold text-gray-700 outline-none border border-green-100">
                 <option value="ALL" ${state.filterKomponen==='ALL'?'selected':''}>Semua Komponen</option>
@@ -1031,11 +1037,15 @@
               </select>
             </div>
           </div>
+
           ${filteredButir.length === 0 ? `<div class="p-10 rounded-3xl bg-brand-surface border border-dashed border-gray-300 text-center text-sm text-gray-500">Belum ada data butir PKKM yang cocok.</div>` : `
             <div class="space-y-4">
               ${filteredButir.map(b => {
                 let ups = state.pkkm_uploads.filter(u => u.butirId === b.id);
-                if (state.filterStatus !== 'ALL') { ups = ups.filter(u => u.status === state.filterStatus); if (!ups.length) return ''; }
+                if (state.filterStatus !== 'ALL') {
+                  ups = ups.filter(u => u.status === state.filterStatus);
+                  if (!ups.length) return '';
+                }
                 return `
                   <div class="p-5 rounded-3xl bg-brand-surface border border-green-100 shadow-card space-y-3">
                     <div class="flex items-start justify-between gap-3">
@@ -1049,19 +1059,106 @@
                         ${b.dataKinerja ? `<p class="text-xs text-gray-600 leading-relaxed"><span class="font-bold text-gray-700">Data Kinerja:</span> ${esc(b.dataKinerja)}</p>` : ''}
                         ${b.deskripsi ? `<p class="text-xs text-gray-500 leading-relaxed"><span class="font-bold text-gray-700">Bukti Kinerja:</span> ${esc(b.deskripsi)}</p>` : ''}
                       </div>
-                      ${(state.currentUser.role==='koordinator'||state.currentUser.role==='admin') ? `<button onclick="window.__pkkm.goUploadForButir('${esc(b.id)}')" class="shrink-0 w-10 h-10 rounded-full bg-amberx hover:bg-amberx-dark text-gray-900 flex items-center justify-center shadow-md"><i data-lucide="plus" class="w-5 h-5"></i></button>` : ''}
+                      ${canUpload ? `<button onclick="window.__pkkm.goUploadForButir('${esc(b.id)}')" class="shrink-0 w-10 h-10 rounded-full bg-amberx hover:bg-amberx-dark text-gray-900 flex items-center justify-center shadow-md" title="Upload Bukti"><i data-lucide="plus" class="w-5 h-5"></i></button>` : ''}
                     </div>
-                    ${ups.length > 0 ? `<div class="space-y-2 pt-2 border-t border-green-100">${ups.map(up => `
-                      <div class="p-3.5 rounded-2xl bg-white border border-gray-100 flex items-center justify-between gap-3">
-                        <div class="min-w-0"><p class="text-xs sm:text-sm font-bold text-gray-800 truncate">${esc(up.judulBukti)}</p><div class="flex flex-wrap items-center gap-2 mt-1">${getStatusBadge(up.status)}<span class="text-[11px] font-bold text-amber-600">Skor: ${up.skor?esc(up.skor)+'/4':'-'}</span><span class="text-[11px] text-gray-400">• ${esc(up.namaKoordinator)}</span></div></div>
-                        <button onclick="window.__pkkm.openEvaluationSheet('${esc(up.id)}')" class="shrink-0 px-3.5 py-2 rounded-full bg-brand-light hover:bg-brand text-brand hover:text-white text-xs font-bold transition">${state.currentUser.role==='pengawas'?'Nilai':'Lihat'}</button>
-                      </div>`).join('')}</div>` : `<p class="text-xs text-gray-400 italic pt-2 border-t border-green-100">Belum ada bukti kinerja diunggah untuk butir ini.</p>`}
+
+                    ${ups.length > 0 ? `
+                      <div class="space-y-3 pt-2 border-t border-green-100">
+                        ${ups.map(up => `
+                          <div class="p-4 rounded-2xl bg-white border border-gray-100 space-y-3 shadow-sm">
+                            <div class="flex flex-wrap items-center justify-between gap-3">
+                              <div class="min-w-0">
+                                <p class="text-xs sm:text-sm font-bold text-gray-800 truncate">${esc(up.judulBukti)}</p>
+                                <div class="flex flex-wrap items-center gap-2 mt-1">
+                                  ${getStatusBadge(up.status)}
+                                  <span class="text-[11px] font-bold text-amber-600">Skor: ${up.skor ? esc(up.skor)+'/4' : '-'}</span>
+                                  <span class="text-[11px] text-gray-400">• ${esc(up.namaKoordinator)}</span>
+                                </div>
+                              </div>
+                              <div class="flex items-center gap-2 shrink-0">
+                                ${up.driveUrl ? `<a href="${esc(up.driveUrl)}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-semibold inline-flex items-center gap-1"><i data-lucide="external-link" class="w-3.5 h-3.5"></i> Drive</a>` : ''}
+                                <button onclick="window.__pkkm.openEvaluationSheet('${esc(up.id)}')" class="px-3.5 py-1.5 rounded-full bg-brand-light hover:bg-brand text-brand hover:text-white text-xs font-bold transition">Pratinjau</button>
+                              </div>
+                            </div>
+
+                            ${canEvaluate ? `
+                              <form onsubmit="window.__pkkm.saveInlineEval(event, '${esc(up.id)}', '${esc(b.id)}')" class="p-3.5 rounded-2xl bg-brand-light/50 border border-green-100 grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+                                <div class="md:col-span-3">
+                                  <label class="block text-[10px] font-bold uppercase text-gray-600 mb-1">Skor (1–4)</label>
+                                  <div class="grid grid-cols-4 gap-1.5">
+                                    ${[1,2,3,4].map(n => `
+                                      <label class="cursor-pointer">
+                                        <input type="radio" name="skor" value="${n}" class="peer sr-only" ${Number(up.skor)===n?'checked':''} required />
+                                        <div class="py-1.5 text-center rounded-lg border border-gray-200 bg-white text-xs font-bold text-gray-700 peer-checked:bg-amberx peer-checked:border-amberx-dark peer-checked:text-gray-900 transition">${n}</div>
+                                      </label>
+                                    `).join('')}
+                                  </div>
+                                </div>
+                                <div class="md:col-span-2">
+                                  <label class="block text-[10px] font-bold uppercase text-gray-600 mb-1">Status</label>
+                                  <select name="status" class="w-full px-2.5 py-1.5 rounded-lg border border-gray-200 bg-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-brand">
+                                    <option value="menunggu" ${up.status==='menunggu'?'selected':''}>Menunggu</option>
+                                    <option value="revisi" ${up.status==='revisi'?'selected':''}>Perlu Revisi</option>
+                                    <option value="disetujui" ${up.status==='disetujui'?'selected':''}>Disetujui</option>
+                                  </select>
+                                </div>
+                                <div class="md:col-span-5">
+                                  <label class="block text-[10px] font-bold uppercase text-gray-600 mb-1">Catatan / Kritik Pengawas</label>
+                                  <input type="text" name="kritikPengawas" value="${esc(up.kritikPengawas || '')}" placeholder="Tulis masukan singkat..." class="w-full px-3 py-1.5 rounded-lg border border-gray-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-brand" />
+                                </div>
+                                <div class="md:col-span-2">
+                                  <button type="submit" class="w-full py-1.5 px-3 rounded-lg bg-brand hover:bg-brand-dark text-white text-xs font-bold shadow-sm transition inline-flex items-center justify-center gap-1">
+                                    <i data-lucide="save" class="w-3.5 h-3.5"></i> Simpan
+                                  </button>
+                                </div>
+                              </form>
+                            ` : (up.kritikPengawas ? `<p class="text-xs text-amber-900 bg-amberx-soft/60 px-3 py-2 rounded-xl border border-amber-200/70"><span class="font-bold">Catatan Pengawas:</span> ${esc(up.kritikPengawas)}</p>` : '')}
+                          </div>
+                        `).join('')}
+                      </div>
+                    ` : `
+                      <div class="pt-2 border-t border-green-100 space-y-2.5">
+                        <p class="text-xs text-gray-400 italic">Belum ada bukti kinerja diunggah untuk butir ini.</p>
+                        ${canEvaluate ? `
+                          <form onsubmit="window.__pkkm.saveInlineEval(event, '', '${esc(b.id)}')" class="p-3.5 rounded-2xl bg-white border border-dashed border-brand/40 grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+                            <div class="md:col-span-3">
+                              <label class="block text-[10px] font-bold uppercase text-gray-600 mb-1">Skor Langsung (1–4)</label>
+                              <div class="grid grid-cols-4 gap-1.5">
+                                ${[1,2,3,4].map(n => `
+                                  <label class="cursor-pointer">
+                                    <input type="radio" name="skor" value="${n}" class="peer sr-only" required />
+                                    <div class="py-1.5 text-center rounded-lg border border-gray-200 bg-brand-surface text-xs font-bold text-gray-700 peer-checked:bg-amberx peer-checked:border-amberx-dark peer-checked:text-gray-900 transition">${n}</div>
+                                  </label>
+                                `).join('')}
+                              </div>
+                            </div>
+                            <div class="md:col-span-2">
+                              <label class="block text-[10px] font-bold uppercase text-gray-600 mb-1">Status</label>
+                              <select name="status" class="w-full px-2.5 py-1.5 rounded-lg border border-gray-200 bg-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-brand">
+                                <option value="disetujui">Disetujui</option>
+                                <option value="revisi" selected>Perlu Revisi</option>
+                                <option value="menunggu">Menunggu</option>
+                              </select>
+                            </div>
+                            <div class="md:col-span-5">
+                              <label class="block text-[10px] font-bold uppercase text-gray-600 mb-1">Catatan Pengawas</label>
+                              <input type="text" name="kritikPengawas" placeholder="Catatan penilaian tanpa unggahan bukti..." class="w-full px-3 py-1.5 rounded-lg border border-gray-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-brand" />
+                            </div>
+                            <div class="md:col-span-2">
+                              <button type="submit" class="w-full py-1.5 px-3 rounded-lg bg-amberx hover:bg-amberx-dark text-gray-900 text-xs font-bold shadow-sm transition inline-flex items-center justify-center gap-1">
+                                <i data-lucide="check" class="w-3.5 h-3.5"></i> Nilai
+                              </button>
+                            </div>
+                          </form>
+                        ` : ''}
+                      </div>
+                    `}
                   </div>`;
               }).join('')}
             </div>`}
         </div>`;
     }
-
+    
     function renderUploadView() {
       if (!(state.currentUser.role === 'koordinator' || state.currentUser.role === 'admin')) {
         return `<div class="p-10 rounded-3xl bg-brand-surface text-center text-sm text-gray-500">Hanya Koordinator/Guru dan Admin yang dapat mengunggah bukti fisik.</div>`;
@@ -1277,6 +1374,55 @@
       async deleteButir(id) { if (await deleteCollectionItem('pkkm_butir', id)) { showToast('Butir PKKM dihapus.', 'info'); renderApp(); } }
     };
 
+    async saveInlineEval(e, uploadId, butirId) {
+        e.preventDefault();
+        const form = e.target;
+        const btn = form.querySelector('button[type="submit"]');
+        const oldHtml = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = `<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i>`;
+        if (window.lucide) lucide.createIcons({ nodes: [btn] });
+
+        const skor = Number(form.skor.value);
+        const status = form.status.value;
+        const kritikPengawas = form.kritikPengawas.value.trim();
+
+        let ok = false;
+        if (uploadId) {
+          ok = await saveCollectionItem('pkkm_uploads', {
+            skor,
+            status,
+            kritikPengawas,
+            pengawasId: state.currentUser.id,
+            updatedAt: new Date().toISOString()
+          }, uploadId);
+        } else {
+          const butir = state.pkkm_butir.find(b => b.id === butirId);
+          ok = await saveCollectionItem('pkkm_uploads', {
+            butirId,
+            kodeButir: butir ? butir.kodeButir : '',
+            namaKomponen: butir ? butir.namaKomponen : '',
+            koordinatorId: state.currentUser.id,
+            namaKoordinator: 'Penilaian Langsung Pengawas',
+            judulBukti: `Penilaian Langsung Butir ${butir ? butir.kodeButir : ''}`,
+            driveUrl: '',
+            driveFileId: '',
+            catatanUpload: 'Dinilai langsung oleh pengawas tanpa unggahan dokumen.',
+            status,
+            skor,
+            kritikPengawas,
+            pengawasId: state.currentUser.id,
+            updatedAt: new Date().toISOString()
+          });
+        }
+
+        btn.disabled = false;
+        btn.innerHTML = oldHtml;
+        if (ok) {
+          showToast('Penilaian berhasil disimpan!', 'success');
+          renderApp();
+        }
+      },
     (async function boot() { await initFirebaseIfNeeded(); renderApp(); })();
   </script>
 </body>
