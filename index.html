@@ -1005,7 +1005,7 @@
         </div>`;
     }
 
-function renderButirView() {
+    function renderButirView() {
       const komponenList = Array.from(new Set(state.pkkm_butir.map(b => b.kodeKomponen))).filter(Boolean).sort((a, b) => String(a).localeCompare(String(b), undefined, { numeric: true }));
       const q = state.searchQuery.toLowerCase().trim();
       const canEvaluate = state.currentUser.role === 'pengawas' || state.currentUser.role === 'admin';
@@ -1158,7 +1158,7 @@ function renderButirView() {
             </div>`}
         </div>`;
     }
-    
+
     function renderUploadView() {
       if (!(state.currentUser.role === 'koordinator' || state.currentUser.role === 'admin')) {
         return `<div class="p-10 rounded-3xl bg-brand-surface text-center text-sm text-gray-500">Hanya Koordinator/Guru dan Admin yang dapat mengunggah bukti fisik.</div>`;
@@ -1369,12 +1369,7 @@ function renderButirView() {
       setFilterStatus(val) { state.filterStatus = val; renderApp(); },
       goUploadForButir(butirId) { state.selectedButirForUpload = butirId; state.activeTab = 'upload'; renderApp(); },
       handleLogout, openEvaluationSheet, openDemoAccountsModal, openUserFormModal, openImportUsersModal, openButirFormModal, openImportButirModal, closeModal,
-      async deleteUpload(id) { if (await deleteCollectionItem('pkkm_uploads', id)) { showToast('Bukti dihapus.', 'info'); closeModal(); renderApp(); } },
-      async deleteUser(id) { if (await deleteCollectionItem('users', id)) { showToast('Akun dihapus.', 'info'); renderApp(); } },
-      async deleteButir(id) { if (await deleteCollectionItem('pkkm_butir', id)) { showToast('Butir PKKM dihapus.', 'info'); renderApp(); } }
-    };
-
-    async saveInlineEval(e, uploadId, butirId) {
+      async saveInlineEval(e, uploadId, butirId) {
         e.preventDefault();
         const form = e.target;
         const btn = form.querySelector('button[type="submit"]');
@@ -1423,6 +1418,11 @@ function renderButirView() {
           renderApp();
         }
       },
+      async deleteUpload(id) { if (await deleteCollectionItem('pkkm_uploads', id)) { showToast('Bukti dihapus.', 'info'); closeModal(); renderApp(); } },
+      async deleteUser(id) { if (await deleteCollectionItem('users', id)) { showToast('Akun dihapus.', 'info'); renderApp(); } },
+      async deleteButir(id) { if (await deleteCollectionItem('pkkm_butir', id)) { showToast('Butir PKKM dihapus.', 'info'); renderApp(); } }
+    };
+
     (async function boot() { await initFirebaseIfNeeded(); renderApp(); })();
   </script>
 </body>
